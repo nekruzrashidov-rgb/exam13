@@ -1,0 +1,107 @@
+﻿<div class="sidebar-brand-area">
+    <div class="main-logo-text">ACADEMY <span class="badge-pro">PRO</span></div>
+</div>
+
+<div class="sidebar-links-stack">
+    <div class="premium-nav-item">
+        <NavLink class="premium-nav-link" href="dashboard" Match="NavLinkMatch.All">
+            <span class="square-neon-icon dashboard-icon"><i class="fas fa-chart-pie"></i></span>
+            <span class="link-label">Dashboard</span>
+        </NavLink>
+    </div>
+
+    <div class="premium-nav-item">
+        <NavLink class="premium-nav-link" href="categories">
+            <span class="square-neon-icon categories-icon"><i class="fas fa-th-large"></i></span>
+            <span class="link-label">Categories</span>
+        </NavLink>
+    </div>
+
+    <div class="premium-nav-item">
+        <NavLink class="premium-nav-link" href="lessons">
+            <span class="square-neon-icon lessons-icon"><i class="fas fa-book-open"></i></span>
+            <span class="link-label">Lessons Management</span>
+        </NavLink>
+    </div>
+
+    <div class="premium-nav-item">
+        <NavLink class="premium-nav-link" href="enrollments">
+            <span class="square-neon-icon enrollments-icon"><i class="fas fa-user-check"></i></span>
+            <span class="link-label">Enrollments</span>
+        </NavLink>
+    </div>
+</div>
+
+<style>
+    .sidebar-brand-area { 
+        padding: 24px 20px; 
+        margin-bottom: 15px; 
+    }
+    .main-logo-text { 
+        font-size: 1.3rem; 
+        font-weight: 900; 
+        color: #ffffff; 
+        letter-spacing: 0.5px; 
+        display: flex; 
+        align-items: center; 
+        gap: 8px; 
+    }
+    .badge-pro { 
+        font-size: 0.65rem; 
+        background: #9d0bf6; 
+        color: #ffffff; 
+        padding: 3px 6px; 
+        border-radius: 6px; 
+        font-weight: 800; 
+    }
+    .sidebar-links-stack { 
+        display: flex; 
+        flex-direction: column; 
+        gap: 10px; 
+        padding: 0 16px; 
+    }
+    
+    .premium-nav-link { 
+        display: flex; 
+        align-items: center; 
+        gap: 14px; 
+        padding: 12px 16px; 
+        color: #7b849b; 
+        border-radius: 14px; 
+        text-decoration: none; 
+        font-weight: 600; 
+        font-size: 0.95rem; 
+        transition: all 0.25s ease; 
+        border: 1px solid transparent; 
+    }
+    .premium-nav-link:hover { 
+        color: #fff; 
+        background: rgba(255, 255, 255, 0.02); 
+    }
+    
+    .square-neon-icon { 
+        display: flex; 
+        align-items: center; 
+        justify-content: center; 
+        width: 34px; 
+        height: 34px; 
+        border-radius: 10px; 
+        font-size: 1rem; 
+        background: rgba(255, 255, 255, 0.03); 
+        color: #586175; 
+        transition: 0.25s; 
+    }
+
+    /* 🎯 Эффектҳои қисми фаъол (Active Link) */
+    .premium-nav-link.active { 
+        color: #ffffff; 
+        background: #120e25; 
+        border: 1px solid #4a1c6d; 
+        box-shadow: 0 0 20px rgba(157, 11, 246, 0.15); 
+    }
+    .premium-nav-link.active .square-neon-icon { 
+        background: #9d0bf6; 
+        color: #ffffff; 
+        box-shadow: 0 0 15px #9d0bf6; 
+    }
+</style>

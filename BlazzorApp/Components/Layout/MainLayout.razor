@@ -1,0 +1,180 @@
+﻿@inherits LayoutComponentBase
+@inject AppState State
+@inject NavigationManager Navigation
+@using BlazzorApp.Components.Pages
+@implements IDisposable
+
+<div class="page-wrapper">
+    <div class="sidebar-container">
+        <NavMenu />
+    </div>
+
+    <div class="main-layout-content">
+        <div class="top-navbar-premium px-4 d-flex justify-content-between align-items-center">
+            <span class="matrix-text d-none d-md-inline">System Management Matrix</span>
+
+            <div class="d-flex align-items-center gap-3 ms-auto">
+
+                <div class="dropdown-premium-zone">
+                    <div @onclick="ToggleProfileDropdown" class="profile-trigger d-flex align-items-center">
+                        <div class="profile-avatar">A</div>
+                        <span class="profile-name d-none d-sm-inline">Admin</span>
+                        <i class="bi bi-chevron-down small text-muted"></i>
+                    </div>
+                    @if (showProfileDropdown)
+                    {
+                    <ul class="dropdown-premium-menu profile-menu">
+                        <li class="profile-info">
+                            <strong>@State.CurrentUser</strong>
+                            <span>admin@gmail.com</span>
+                        </li>
+                        <li>
+                            <button type="button" class="text-danger w-100 button-clean" @onclick="Logout">
+                                <i class="bi bi-box-arrow-left"></i> Sign Out
+                            </button>
+                        </li>
+                    </ul>
+                    }
+                </div>
+            </div>
+        </div>
+
+        <main class="content-body-area px-4 py-4">
+            @Body
+        </main>
+    </div>
+</div>
+
+<style>
+    :root {
+        --layout-bg: #0b0d19;
+        --navbar-bg: #111424;
+        --card-fill: #151932;
+        --border-main: rgba(255, 255, 255, 0.08);
+        --text-main: #ffffff;
+        --text-sub: #94a3b8;
+    }
+
+    .page-wrapper {
+        display: flex;
+        min-height: 100vh;
+        width: 100vw;
+        background: var(--layout-bg) !important;
+        color: var(--text-main);
+    }
+
+    .sidebar-container {
+        width: 250px;
+        flex-shrink: 0;
+    }
+
+    .main-layout-content {
+        flex-grow: 1;
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+    }
+
+    .top-navbar-premium {
+        height: 70px;
+        background: var(--navbar-bg);
+        border-bottom: 1px solid var(--border-main);
+        backdrop-filter: blur(8px);
+    }
+
+    .matrix-text {
+        color: var(--text-sub);
+        font-size: 13px;
+    }
+
+    .dropdown-premium-zone {
+        position: relative;
+    }
+
+    .dropdown-premium-menu {
+        position: absolute;
+        right: 0;
+        top: 125%;
+        display: block;
+        background: #121835;
+        border: 1px solid var(--border-main) !important;
+        border-radius: 14px;
+        padding: 6px 0;
+        list-style: none;
+        min-width: 140px;
+        z-index: 1060;
+        box-shadow: 0 15px 35px rgba(0,0,0,0.2);
+    }
+
+    .dropdown-premium-menu button {
+        width: 100%;
+        background: transparent;
+        border: none;
+        text-align: left;
+        padding: 10px 18px;
+        color: var(--text-main);
+    }
+
+    .dropdown-premium-menu button:hover {
+        background: rgba(14, 165, 233, 0.1);
+        color: #0ea5e9;
+    }
+
+    .profile-trigger {
+        cursor: pointer;
+    }
+
+    .profile-avatar {
+        width: 34px;
+        height: 34px;
+        background: linear-gradient(135deg, #0ea5e9, #6366f1);
+        color: #fff;
+        border-radius: 50%;
+    }
+
+    .profile-name {
+        color: var(--text-main);
+    }
+
+    .profile-menu {
+        min-width: 220px;
+    }
+
+    .profile-info {
+        padding: 12px 18px;
+        border-bottom: 1px solid var(--border-main) !important;
+        display: flex;
+        flex-direction: column;
+    }
+
+    .content-body-area {
+        flex-grow: 1;
+        overflow-y: auto;
+    }
+
+    .btn-action-card, .btn-create-glow, .dropdown-premium-menu button, .profile-trigger {
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        gap: 8px !important;
+    }
+</style>
+
+@code {
+private bool showProfileDropdown = false;
+
+protected override void OnInitialized() => State.OnChange += StateHasChanged;
+
+private void ToggleProfileDropdown()
+{
+showProfileDropdown = !showProfileDropdown;
+}
+
+private void Logout()
+{
+State.IsLoggedIn = false;
+Navigation.NavigateTo("/login");
+}
+
+public void Dispose() => State.OnChange -= StateHasChanged;
+}

@@ -1,0 +1,368 @@
+﻿@page "/enrollments"
+@using Application.DTOs.EnrollmentDto
+@using Application.Results
+@inject BlazzorApp.Components.Interfaces.IEnrollmentServiceClient EnrollmentService
+@inject IJSRuntime JSRuntime
+
+<div class="academy-page-wrapper">
+    <div class="page-header-flex">
+        <div>
+            <h1 class="main-title">Course <span class="purple-glow-text">Enrollments</span></h1>
+            <p class="sub-title">Manage student registrations, tracking logs and academic status</p>
+        </div>
+        <button class="action-btn-neon" @onclick="() => OpenModal()">
+            <i class="fas fa-plus-circle"></i> New Enrollment
+        </button>
+    </div>
+
+    <div class="glass-filter-panel">
+        <div class="search-input-wrapper">
+            <i class="fas fa-search input-icon"></i>
+            <input type="text" @bind-value="searchTerm" @bind-value:event="oninput" @onkeyup="FilterEnrollments" class="neon-input-field" placeholder="Search by Course, Student or Status..." />
+        </div>
+    </div>
+
+    @if (!string.IsNullOrEmpty(alertMessage))
+    {
+        <div class="custom-alert-box @alertClass">
+            <i class="@(alertClass == "success" ? "fas fa-check-circle" : "fas fa-exclamation-triangle")"></i> @alertMessage
+        </div>
+    }
+
+    @if (isLoading)
+    {
+        <div class="centered-spinner-box">
+            <span class="cyber-spinner"></span>
+            <p>Syncing data core...</p>
+        </div>
+    }
+    else if (filteredList == null || !filteredList.Any())
+    {
+        <div class="empty-data-slate">
+            <i class="fas fa-satellite-dish empty-slate-icon"></i>
+            <p>No enrollment records registered in the system index.</p>
+        </div>
+    }
+    else
+    {
+        <div class="cyber-table-container">
+            <table class="cyber-data-table">
+                <thead>
+                    <tr>
+                        <th style="width: 80px;">INDEX</th>
+                        <th>COURSE IDENTIFIER</th>
+                        <th>STUDENT IDENTIFIER</th>
+                        <th>PROGRESS LOG</th>
+                        <th>STATUS CODE</th>
+                        <th class="text-right" style="width: 180px;">MANAGEMENT</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in filteredList)
+                    {
+                        <tr>
+                            <td class="dimmed-id">#@item.Id</td>
+                            <td>
+                                <span class="badge-container purple-tint">
+                                    <i class="fas fa-bookmark"></i> ID: @item.CourseId
+                                </span>
+                            </td>
+                            <td>
+                                <span class="badge-container blue-tint">
+                                    <i class="fas fa-id-card"></i> ID: @item.StudentId
+                                </span>
+                            </td>
+                            <td>
+                                <div class="linear-progress-box">
+                                    <span class="progress-digits">@item.ProgressPercent%</span>
+                                    <div class="progress-track">
+                                        <div class="progress-fill-neon" style="width: @(item.ProgressPercent)%"></div>
+                                    </div>
+                                </div>
+                            </td>
+                            <td>
+                                <span class="status-pill status-@item.Status.ToLower()">
+                                    <span class="pulse-indicator"></span> @item.Status
+                                </span>
+                            </td>
+                            <td class="text-right">
+                                <button class="grid-btn-edit" @onclick="() => OpenModal(item)">
+                                    <i class="fas fa-sliders-h"></i> Progress
+                                </button>
+                                <button class="grid-btn-delete" @onclick="() => HandleDelete(item.Id)">
+                                    <i class="fas fa-trash-alt"></i>
+                                </button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+
+@if (isModalOpen)
+{
+    <div class="cyber-modal-overlay" @onclick="CloseModal">
+        <div class="cyber-modal-content" @onclick:stopPropagation="true">
+            <div class="modal-top-bar">
+                <h2>
+                    <i class="@(isEditMode ? "fas fa-edit custom-purple" : "fas fa-plus-circle custom-purple")"></i> 
+                    @(isEditMode ? "Modify Progress Vectors" : "Register Enrollment Profile")
+                </h2>
+                <button class="modal-close-trigger" @onclick="CloseModal">&times;</button>
+            </div>
+            
+            <div class="modal-form-body">
+                @if (!isEditMode)
+                {
+                    <div class="form-group-block">
+                        <label class="form-label-tag"><i class="fas fa-hashtag"></i> TARGET COURSE ID</label>
+                        <input type="number" @bind="inputCourseId" class="form-input-control" placeholder="Enter numerical database index..." />
+                    </div>
+
+                    <div class="form-group-block">
+                        <label class="form-label-tag"><i class="fas fa-user-tag"></i> TARGET STUDENT ID</label>
+                        <input type="number" @bind="inputStudentId" class="form-input-control" placeholder="Enter numerical student index..." />
+                    </div>
+                }
+                else
+                {
+                    <div class="form-group-block">
+                        <div class="flex-label-row">
+                            <label class="form-label-tag"><i class="fas fa-tachometer-alt"></i> PROGRESS VALUE</label>
+                            <span class="live-counter-badge">@inputProgressPercent%</span>
+                        </div>
+                        <input type="range" min="0" max="100" @bind="inputProgressPercent" class="form-range-slider" />
+                    </div>
+
+                    <div class="form-group-block">
+                        <label class="form-label-tag"><i class="fas fa-signal"></i> STATUS KEYWORD</label>
+                        <input type="text" @bind="inputStatus" class="form-input-control" placeholder="Active, Completed, Pending..." />
+                    </div>
+                }
+            </div>
+
+            <div class="modal-action-footer">
+                <button type="button" class="dismiss-btn" @onclick="CloseModal">Abort</button>
+                <button type="button" class="commit-btn" @onclick="HandleSave" disabled="@isSubmitting">
+                    @if (isSubmitting)
+                    {
+                        <span class="cyber-spinner sm"></span>
+                    }
+                    else
+                    {
+                        <span>Commit Data</span>
+                    }
+                </button>
+            </div>
+        </div>
+    </div>
+}
+
+<style>
+    /* 🪐 PREMIUM DARK THEME SYNTAX ARCHITECTURE */
+    .academy-page-wrapper { min-height: 100vh; padding: 2.5rem; color: #fff; font-family: 'Inter', sans-serif; }
+    .page-header-flex { display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem; }
+    .main-title { font-size: 2.2rem; font-weight: 850; margin: 0; letter-spacing: -0.5px; }
+    .purple-glow-text { color: #bf5eff; text-shadow: 0 0 25px rgba(168, 22, 246, 0.55); }
+    .sub-title { color: #6c727e; font-size: 0.95rem; margin-top: 6px; }
+    
+    .action-btn-neon { background: linear-gradient(135deg, #9d0bf6 0%, #ba2bf9 100%); color: white; border: none; padding: 0.85rem 1.65rem; border-radius: 12px; font-weight: 600; cursor: pointer; transition: 0.25s ease; box-shadow: 0 0 20px rgba(157, 11, 246, 0.35); display: flex; align-items: center; gap: 8px; }
+    .action-btn-neon:hover { transform: translateY(-2px); box-shadow: 0 0 30px rgba(168, 22, 246, 0.65); }
+    
+    .glass-filter-panel { background: rgba(18, 20, 36, 0.6); border: 1px solid rgba(255, 255, 255, 0.04); padding: 16px; border-radius: 16px; margin-bottom: 1.8rem; backdrop-filter: blur(8px); }
+    .search-input-wrapper { position: relative; width: 100%; max-width: 420px; }
+    .input-icon { position: absolute; left: 16px; top: 50%; transform: translateY(-50%); color: #4e5564; }
+    .neon-input-field { width: 100%; background: #07080f; border: 1px solid #1f233d; padding: 12px 16px 12px 46px; border-radius: 12px; color: #fff; outline: none; transition: 0.2s; }
+    .neon-input-field:focus { border-color: #a816f6; box-shadow: 0 0 15px rgba(168, 22, 246, 0.2); }
+    
+    .cyber-table-container { background: rgba(18, 20, 36, 0.7); backdrop-filter: blur(16px); border-radius: 20px; border: 1px solid rgba(255, 255, 255, 0.04); overflow: hidden; }
+    .cyber-data-table { width: 100%; border-collapse: collapse; }
+    .cyber-data-table th { background: #131525; color: #868c98; padding: 18px 24px; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.8px; text-transform: uppercase; border-bottom: 1px solid rgba(255,255,255,0.04); }
+    .cyber-data-table td { padding: 18px 24px; border-bottom: 1px solid rgba(255, 255, 255, 0.03); vertical-align: middle; }
+    .cyber-data-table tr:hover { background: rgba(255, 255, 255, 0.01); }
+    
+    .dimmed-id { color: #3f4454; font-family: monospace; font-size: 0.95rem; font-weight: bold; }
+    .badge-container { background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.04); padding: 6px 12px; border-radius: 8px; display: inline-flex; align-items: center; gap: 8px; font-size: 0.88rem; }
+    .badge-container.purple-tint i { color: #be5eff; }
+    .badge-container.blue-tint i { color: #00bfff; }
+    .text-right { text-align: right; }
+    
+    .linear-progress-box { display: flex; flex-direction: column; gap: 5px; width: 100%; max-width: 160px; }
+    .progress-digits { font-size: 0.85rem; font-weight: 700; }
+    .progress-track { background: #121424; width: 100%; height: 6px; border-radius: 8px; overflow: hidden; }
+    .progress-fill-neon { background: linear-gradient(90deg, #9d0bf6 0%, #00bfff 100%); height: 100%; box-shadow: 0 0 8px rgba(157, 11, 246, 0.6); }
+    
+    .status-pill { padding: 5px 12px; border-radius: 20px; font-size: 0.75rem; font-weight: 700; display: inline-flex; align-items: center; gap: 6px; text-transform: uppercase; }
+    .pulse-indicator { width: 6px; height: 6px; border-radius: 50%; }
+    
+    .status-active { background: rgba(16, 185, 129, 0.08); border: 1px solid rgba(16, 185, 129, 0.2); color: #34d399; }
+    .status-active .pulse-indicator { background: #10b981; box-shadow: 0 0 6px #10b981; }
+    .status-completed { background: rgba(59, 130, 246, 0.08); border: 1px solid rgba(59, 130, 246, 0.2); color: #60a5fa; }
+    .status-completed .pulse-indicator { background: #3b82f6; box-shadow: 0 0 6px #3b82f6; }
+    
+    .grid-btn-edit { background: none; border: 1px solid #282c47; color: #a4abb9; padding: 8px 14px; border-radius: 10px; cursor: pointer; transition: 0.2s; font-size: 0.85rem; font-weight: 600; }
+    .grid-btn-edit:hover { color: #be5eff; border-color: #9d0bf6; background: rgba(157, 11, 246, 0.05); }
+    .grid-btn-delete { background: none; border: 1px solid #282c47; color: #a4abb9; padding: 8px 12px; border-radius: 10px; cursor: pointer; transition: 0.2s; margin-left: 6px; }
+    .grid-btn-delete:hover { color: #ef4444; border-color: #ef4444; background: rgba(239, 68, 68, 0.05); }
+
+    /* 🪐 MODAL ARCHITECTURE */
+    .cyber-modal-overlay { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(4, 5, 10, 0.85); backdrop-filter: blur(10px); display: flex; align-items: center; justify-content: center; z-index: 999; }
+    .cyber-modal-content { background: #111322; border: 1px solid rgba(255, 255, 255, 0.06); width: 100%; max-width: 480px; border-radius: 24px; padding: 30px; box-shadow: 0 25px 60px rgba(0,0,0,0.6); }
+    .modal-top-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+    .modal-top-bar h2 { font-size: 1.3rem; margin: 0; font-weight: 700; }
+    .custom-purple { color: #bf5eff; margin-right: 6px; }
+    .modal-close-trigger { background: none; border: none; color: #4e5564; font-size: 1.6rem; cursor: pointer; }
+    
+    .form-group-block { margin-bottom: 18px; }
+    .form-label-tag { font-size: 0.75rem; color: #868c98; font-weight: 700; display: block; margin-bottom: 6px; }
+    .form-input-control { width: 100%; background: #07080f; border: 1px solid #1f233d; padding: 12px 14px; border-radius: 12px; color: #fff; outline: none; }
+    .form-input-control:focus { border-color: #a816f6; }
+    
+    .flex-label-row { display: flex; justify-content: space-between; align-items: center; }
+    .live-counter-badge { font-weight: 700; color: #be5eff; }
+    .form-range-slider { width: 100%; accent-color: #a816f6; margin-top: 8px; }
+    
+    .modal-action-footer { display: flex; justify-content: flex-end; gap: 12px; margin-top: 30px; }
+    .dismiss-btn { background: #1f233d; border: none; padding: 11px 22px; border-radius: 12px; color: #868c98; cursor: pointer; font-weight: 600; }
+    .commit-btn { background: linear-gradient(135deg, #9d0bf6 0%, #ba2bf9 100%); border: none; padding: 11px 22px; border-radius: 12px; color: #fff; cursor: pointer; font-weight: 600; }
+    
+    .custom-alert-box { padding: 12px 18px; border-radius: 12px; margin-bottom: 20px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+    .custom-alert-box.success { background: rgba(16, 185, 129, 0.08); border: 1px solid #10b981; color: #a7f3d0; }
+    .custom-alert-box.error { background: rgba(239, 68, 68, 0.08); border: 1px solid #ef4444; color: #fca5a5; }
+    
+    .centered-spinner-box { text-align: center; padding: 4rem; color: #4e5564; }
+    .cyber-spinner { display: inline-block; width: 2.2rem; height: 2.2rem; border: 3px solid rgba(255,255,255,0.03); border-radius: 50%; border-top-color: #a816f6; animation: spin 0.8s linear infinite; }
+    @@keyframes spin { to { transform: rotate(360deg); } }
+</style>
+
+@code {
+    private List<GetEnrollmentDto> baseList = new();
+    private List<GetEnrollmentDto> filteredList = new();
+    private string searchTerm = "";
+
+    private int inputCourseId;
+    private int inputStudentId;
+    private int inputProgressPercent;
+    private string inputStatus = ""; 
+
+    private int editingId;
+    private bool isEditMode;
+    private bool isModalOpen;
+    private bool isLoading = true;
+    private bool isSubmitting;
+    private string alertMessage = "";
+    private string alertClass = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadEnrollments();
+    }
+
+    private async Task LoadEnrollments()
+    {
+        isLoading = true;
+        var result = await EnrollmentService.GetMyEnrollmentsAsync();
+        if (result.IsSuccess && result.Data != null)
+        {
+            baseList = result.Data;
+            FilterEnrollments();
+        }
+        isLoading = false;
+    }
+
+    private void FilterEnrollments()
+    {
+        if (string.IsNullOrWhiteSpace(searchTerm))
+        {
+            filteredList = baseList;
+        }
+        else
+        {
+            filteredList = baseList.Where(x => 
+                x.CourseId.ToString().Contains(searchTerm) || 
+                x.StudentId.ToString().Contains(searchTerm) ||
+                (x.Status != null && x.Status.Contains(searchTerm, StringComparison.OrdinalIgnoreCase))
+            ).ToList();
+        }
+    }
+
+    private void OpenModal(GetEnrollmentDto? item = null)
+    {
+        alertMessage = "";
+        if (item == null)
+        {
+            isEditMode = false;
+            inputCourseId = 0;
+            inputStudentId = 0;
+            inputProgressPercent = 0;
+            inputStatus = "Active";
+        }
+        else
+        {
+            isEditMode = true;
+            editingId = item.Id;
+            inputProgressPercent = item.ProgressPercent;
+            inputStatus = item.Status ?? ""; 
+        }
+        isModalOpen = true;
+    }
+
+    private void CloseModal() => isModalOpen = false;
+
+    private async Task HandleSave()
+    {
+        isSubmitting = true;
+        alertMessage = "";
+        Result<string> result;
+
+        if (!isEditMode)
+        {
+            var createDto = new CreateEnrollmentDto { CourseId = inputCourseId, StudentId = inputStudentId };
+            result = await EnrollmentService.CreateEnrollmentAsync(createDto);
+        }
+        else
+        {
+            var updateDto = new UpdateEnrollmentDto() 
+            { 
+                ProgressPercent = inputProgressPercent,
+                Status = inputStatus // ✅ Танҳо мустақим мебахшем
+            };
+            result = await EnrollmentService.UpdateProgressAsync(editingId, updateDto);
+        }
+
+        if (result.IsSuccess)
+        {
+            alertMessage = isEditMode ? "Progress vectors updated successfully!" : "Student enrolled successfully!";
+            alertClass = "success";
+            await LoadEnrollments();
+            CloseModal();
+        }
+        else
+        {
+            alertMessage = result.Error ?? "An unexpected exception occurred.";
+            alertClass = "error";
+        }
+        isSubmitting = false;
+    }
+
+    private async Task HandleDelete(int id)
+    {
+        bool confirm = await JSRuntime.InvokeAsync<bool>("confirm", "Execute cascading delete on this enrollment row?");
+        if (!confirm) return;
+
+        var result = await EnrollmentService.DeleteEnrollmentAsync(id);
+        if (result.IsSuccess)
+        {
+            alertMessage = "Row deleted from directory structure.";
+            alertClass = "success";
+            await LoadEnrollments();
+        }
+        else
+        {
+            alertMessage = result.Error ?? "Access denied or index mismatch.";
+            alertClass = "error";
+        }
+    }
+}

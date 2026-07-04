@@ -1,0 +1,19 @@
+﻿@inherits LayoutComponentBase
+
+<div class="auth-layout-container">
+    @Body
+</div>
+
+<style>
+    /* Ин контейнер тамоми экранро мепӯшад ва намегузорад, ки Sidebar пайдо шавад */
+    .auth-layout-container {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100vw;
+        height: 100vh;
+        background-color: #0b0f19; /* Ранги торики замина */
+        z-index: 99999; /* Барои он ки аз болои ҳама чиз истад */
+        overflow-y: auto;
+    }
+</style>

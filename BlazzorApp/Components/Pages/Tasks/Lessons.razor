@@ -1,0 +1,406 @@
+﻿@page "/lessons"
+@page "/lessons/{CourseId:int}"
+@using Application.DTOs.LessonDto
+@using Application.Results
+@inject Interfaces.ILessonServiceClient LessonService
+@inject IJSRuntime JSRuntime
+
+<div class="lessons-container">
+    <div class="lessons-header">
+        <div>
+            <a href="/courses" class="back-link">← Back to Courses</a>
+            <h1 class="lessons-title">Admin / <span class="highlight">Lessons (Course #@CourseId)</span></h1>
+        </div>
+        <button class="btn-create-lesson" @onclick="() => OpenModal()">
+            <i class="fas fa-plus"></i> New Lesson
+        </button>
+    </div>
+
+    @if (!string.IsNullOrEmpty(alertMessage))
+    {
+        <div class="academy-alert @alertClass">@alertMessage</div>
+    }
+
+    @if (!string.IsNullOrEmpty(selectedVideoUrl))
+    {
+        <div class="video-player-wrapper" @key="selectedVideoUrl">
+            <div class="video-header">
+                <h3><i class="fas fa-play-circle"></i> Now Playing: @selectedLessonTitle</h3>
+                <button class="btn-close-video" @onclick="CloseVideo">×</button>
+            </div>
+            <div class="iframe-container">
+                <iframe src="@GetEmbedUrl(selectedVideoUrl)" 
+                        title="YouTube video player" 
+                        frameborder="0" 
+                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" 
+                        allowfullscreen>
+                </iframe>
+            </div>
+        </div>
+    }
+
+    @if (isLoading)
+    {
+        <div class="loading-wrapper">
+            <span class="academy-spinner"></span>
+            <p>Loading lessons...</p>
+        </div>
+    }
+    else if (lessonsList == null || !lessonsList.Any())
+    {
+        <div class="empty-state-card">
+            <div class="empty-icon-box">
+                <i class="fas fa-book-open"></i>
+            </div>
+            <p class="empty-text">No lessons found. Click the button above to create one.</p>
+        </div>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="academy-table">
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>LESSON TITLE</th>
+                        <th>DURATION</th>
+                        <th>ORDER</th>
+                        <th class="text-right">ACTIONS</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var lesson in lessonsList)
+                    {
+                        <tr>
+                            <td class="col-id">@lesson.Id</td>
+                            <td class="lesson-name">@lesson.Title</td>
+                            <td>@lesson.DurationMinutes mins</td>
+                            <td>Order: @lesson.Order</td>
+                            <td class="text-right">
+                                @if (!string.IsNullOrEmpty(lesson.VideoUrl))
+                                {
+                                    <button class="btn-action play" @onclick="() => WatchVideo(lesson)" title="Watch Video">
+                                        <i class="fas fa-play"></i>
+                                    </button>
+                                }
+                                <button class="btn-action edit" @onclick="() => OpenModal(lesson)" title="Edit">
+                                    <i class="fas fa-edit"></i>
+                                </button>
+                                <button class="btn-action delete" @onclick="() => HandleDelete(lesson.Id)" title="Delete">
+                                    <i class="fas fa-trash"></i>
+                                </button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+
+@if (isModalOpen)
+{
+    <div class="modal-backdrop" @onclick="CloseModal">
+        <div class="academy-modal" @onclick:stopPropagation="true">
+            <div class="modal-header">
+                <h2>@(isEditMode ? "Edit Lesson" : "Create New Lesson")</h2>
+                <button class="btn-close" @onclick="CloseModal">&times;</button>
+            </div>
+            
+            <div class="modal-body">
+                <div class="academy-input-group">
+                    <label class="academy-label">LESSON TITLE</label>
+                    <input type="text" @bind="inputTitle" class="academy-input" placeholder="e.g., Introduction to C#" />
+                </div>
+
+                <div class="academy-input-group">
+                    <label class="academy-label">DESCRIPTION</label>
+                    <textarea @bind="inputDescription" class="academy-input" rows="2" placeholder="Short description..."></textarea>
+                </div>
+
+                <div class="academy-input-group">
+                    <label class="academy-label">VIDEO URL (YOUTUBE)</label>
+                    <input type="text" @bind="inputVideoUrl" class="academy-input" placeholder="e.g., https://www.youtube.com/watch?v=..." />
+                </div>
+
+                <div class="academy-input-group">
+                    <label class="academy-label">CONTENT (OPTIONAL)</label>
+                    <textarea @bind="inputContent" class="academy-input" rows="3" placeholder="Detailed text content..."></textarea>
+                </div>
+
+                <div class="row-inputs">
+                    <div class="academy-input-group">
+                        <label class="academy-label">DURATION (MINS)</label>
+                        <input type="number" @bind="inputDurationMinutes" class="academy-input" />
+                    </div>
+
+                    <div class="academy-input-group">
+                        <label class="academy-label">ORDER</label>
+                        <input type="number" @bind="inputOrder" class="academy-input" />
+                    </div>
+                </div>
+            </div>
+
+            <div class="modal-footer">
+                <button type="button" class="btn-cancel" @onclick="CloseModal">Cancel</button>
+                <button type="button" class="btn-save" @onclick="HandleSave" disabled="@isSubmitting">
+                    @if (isSubmitting)
+                    {
+                        <span class="academy-spinner sm"></span>
+                    }
+                    else
+                    {
+                        <span>Save Changes</span>
+                    }
+                </button>
+            </div>
+        </div>
+    </div>
+}
+
+<style>
+    /* Стилҳо бетағйир мемонанд */
+    .lessons-container { background-color: #0b0d19; min-height: 100vh; padding: 2.5rem; color: #fff; font-family: 'Inter', sans-serif; }
+    .lessons-header { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 2rem; }
+    .back-link { color: #6b7280; text-decoration: none; font-size: 0.875rem; display: inline-block; margin-bottom: 0.5rem; }
+    .back-link:hover { color: #a816f6; }
+    .lessons-title { font-size: 2rem; font-weight: 800; margin: 0; }
+    .lessons-title .highlight { color: #a816f6; }
+    .btn-create-lesson { background: #9d0bf6; color: white; border: none; padding: 0.75rem 1.5rem; border-radius: 12px; font-weight: 600; cursor: pointer; transition: 0.2s; box-shadow: 0 6px 20px rgba(157, 11, 246, 0.25); }
+    .btn-create-lesson:hover { background: #a816f6; transform: translateY(-1px); }
+    .table-responsive { background: rgba(23, 26, 43, 0.75); backdrop-filter: blur(10px); border-radius: 20px; border: 1px solid rgba(255, 255, 255, 0.05); overflow: hidden; }
+    .academy-table { width: 100%; border-collapse: collapse; }
+    .academy-table th { background: #181b2e; color: #9ca3af; padding: 18px 20px; font-size: 0.75rem; letter-spacing: 0.7px; }
+    .academy-table td { padding: 18px 20px; border-bottom: 1px solid rgba(255, 255, 255, 0.05); color: #e5e7eb; }
+    .lesson-name { font-weight: 600; color: #ffffff; }
+    .text-right { text-align: right; }
+    .btn-action { background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); color: #9ca3af; padding: 8px 12px; border-radius: 8px; margin-left: 6px; cursor: pointer; }
+    .btn-action.edit:hover { color: #a816f6; background: rgba(168, 22, 246, 0.1); }
+    .btn-action.delete:hover { color: #ef4444; background: rgba(239, 68, 68, 0.1); }
+    .btn-action.play { color: #10b981; }
+    .btn-action.play:hover { background: rgba(16, 185, 129, 0.1); }
+    .video-player-wrapper { background: #171a2b; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 20px; padding: 20px; margin-bottom: 2rem; box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
+    .video-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; }
+    .video-header h3 { margin: 0; font-size: 1.1rem; color: #a816f6; display: flex; align-items: center; gap: 8px; }
+    .btn-close-video { background: none; border: none; color: #6b7280; font-size: 1.5rem; cursor: pointer; }
+    .btn-close-video:hover { color: #ef4444; }
+    .iframe-container { position: relative; width: 100%; padding-bottom: 56.25%; height: 0; border-radius: 12px; overflow: hidden; border: 1px solid rgba(255,255,255,0.05); }
+    .iframe-container iframe { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+    .modal-backdrop { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(5, 7, 16, 0.8); backdrop-filter: blur(8px); display: flex; align-items: center; justify-content: center; z-index: 999; }
+    .academy-modal { background: #171a2b; border: 1px solid rgba(255, 255, 255, 0.08); width: 100%; max-width: 520px; border-radius: 24px; padding: 30px; box-shadow: 0 30px 70px rgba(0,0,0,0.7); }
+    .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+    .modal-header h2 { font-size: 1.3rem; margin: 0; color: #fff; }
+    .btn-close { background: none; border: none; color: #6b7280; font-size: 1.6rem; cursor: pointer; }
+    .academy-input-group { margin-bottom: 16px; }
+    .academy-label { font-size: 0.75rem; color: #9ca3af; font-weight: 600; display: block; margin-bottom: 6px; }
+    .academy-input { width: 100%; background: #0b0d19; border: 1px solid #242946; padding: 11px 14px; border-radius: 12px; color: #fff; outline: none; font-size: 0.95rem; }
+    .academy-input:focus { border-color: #a816f6; }
+    .row-inputs { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+    .modal-footer { display: flex; justify-content: flex-end; gap: 12px; margin-top: 20px; }
+    .btn-cancel { background: #242946; border: none; padding: 11px 20px; border-radius: 12px; color: #9ca3af; cursor: pointer; font-weight: 600; }
+    .btn-save { background: #9d0bf6; border: none; padding: 11px 20px; border-radius: 12px; color: #fff; cursor: pointer; font-weight: 600; }
+    .btn-save:hover { background: #a816f6; }
+    .academy-alert { padding: 12px; border-radius: 12px; margin-bottom: 20px; text-align: center; }
+    .academy-alert.success { background: rgba(16, 185, 129, 0.1); border: 1px solid #10b981; color: #a7f3d0; }
+    .academy-alert.error { background: rgba(239, 68, 68, 0.1); border: 1px solid #ef4444; color: #fca5a5; }
+    .loading-wrapper { text-align: center; padding: 4rem; }
+    .academy-spinner { display: inline-block; width: 2rem; height: 2rem; border: 3px solid rgba(255,255,255,0.05); border-radius: 50%; border-top-color: #a816f6; animation: spin 0.8s linear infinite; }
+    .academy-spinner.sm { width: 1.2rem; height: 1.2rem; border-width: 2px; border-top-color: #fff; }
+    @@keyframes spin { to { transform: rotate(360deg); } }
+    .empty-state-card { background: rgba(23, 26, 43, 0.4); border: 1px dashed rgba(255, 255, 255, 0.08); border-radius: 20px; padding: 5rem 2rem; text-align: center; }
+</style>
+
+@code {
+    [Parameter] public int CourseId { get; set; } = 0;
+
+    private List<GetLessonDto> lessonsList = new();
+    
+    private string inputTitle = "";
+    private string inputDescription = "";
+    private string inputVideoUrl = "";
+    private string? inputContent = "";
+    private int inputOrder = 1;
+    private int inputDurationMinutes = 0;
+
+    private string selectedVideoUrl = "";
+    private string selectedLessonTitle = "";
+
+    private int editingLessonId = 0;
+    private bool isEditMode = false;
+    private bool isModalOpen = false;
+    private bool isLoading = true;
+    private bool isSubmitting = false;
+    private string alertMessage = "";
+    private string alertClass = "";
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await LoadLessons();
+    }
+
+    private async Task LoadLessons()
+    {
+        isLoading = true;
+        var result = await LessonService.GetLessonsByCourseIdAsync(CourseId);
+        if (result.IsSuccess && result.Data != null)
+        {
+            lessonsList = result.Data;
+        }
+        isLoading = false;
+    }
+
+    private void OpenModal(GetLessonDto? lesson = null)
+    {
+        alertMessage = "";
+        if (lesson == null)
+        {
+            isEditMode = false;
+            editingLessonId = 0;
+            inputTitle = "";
+            inputDescription = "";
+            inputVideoUrl = "";
+            inputContent = "";
+            inputOrder = 1;
+            inputDurationMinutes = 0;
+        }
+        else
+        {
+            isEditMode = true;
+            editingLessonId = lesson.Id;
+            inputTitle = lesson.Title;
+            inputDescription = lesson.Description;
+            inputVideoUrl = lesson.VideoUrl;
+            inputContent = lesson.Content;
+            inputOrder = lesson.Order;
+            inputDurationMinutes = lesson.DurationMinutes;
+        }
+        isModalOpen = true;
+    }
+
+    private void CloseModal() => isModalOpen = false;
+
+    private void WatchVideo(GetLessonDto lesson)
+    {
+        selectedVideoUrl = ""; 
+        StateHasChanged();
+
+        selectedVideoUrl = lesson.VideoUrl;
+        selectedLessonTitle = lesson.Title;
+        StateHasChanged(); 
+    }
+
+    private void CloseVideo()
+    {
+        selectedVideoUrl = "";
+        selectedLessonTitle = "";
+        StateHasChanged();
+    }
+
+    private string GetEmbedUrl(string url)
+    {
+        if (string.IsNullOrEmpty(url)) return "";
+        if (url.Contains("youtube.com/embed/")) return url;
+
+        string videoId = "";
+        if (url.Contains("youtu.be/"))
+        {
+            videoId = url.Split("youtu.be/").Last().Split('?').First();
+        }
+        else if (url.Contains("v="))
+        {
+            try
+            {
+                var uri = new Uri(url);
+                var query = System.Web.HttpUtility.ParseQueryString(uri.Query);
+                videoId = query["v"] ?? "";
+            }
+            catch { }
+        }
+
+        return !string.IsNullOrEmpty(videoId) 
+            ? $"https://www.youtube.com/embed/{videoId}?autoplay=1" 
+            : url;
+    }
+
+    private async Task HandleSave()
+    {
+        if (string.IsNullOrWhiteSpace(inputTitle))
+        {
+            alertMessage = "Title is required.";
+            alertClass = "error";
+            return;
+        }
+
+        isSubmitting = true;
+        alertMessage = "";
+    
+        Application.Results.Result<string> result;
+
+        // 🎯 Агар CourseId аз URL наомада бошад (0 бошад), онро аз инпути худи модел мегирем
+        int inputCourseId = 1;
+        int targetCourseId = CourseId > 0 ? CourseId : inputCourseId;
+
+        if (!isEditMode)
+        {
+            var createDto = new CreateLessonDto
+            {
+                Title = inputTitle,
+                Description = inputDescription,
+                VideoUrl = inputVideoUrl,
+                Content = inputContent,
+                Order = inputOrder,
+                DurationMinutes = inputDurationMinutes,
+                CourseId = targetCourseId // 💡 Истифодаи ID-и дуруст
+            };
+        
+            // 🚀 Дархост ба роути дурусти API фиристода мешавад: api/courses/{targetCourseId}/lessons
+            result = await LessonService.CreateLessonAsync(targetCourseId, createDto);
+        }
+        else
+        {
+            var updateDto = new UpdateLessonDto
+            {
+                Title = inputTitle,
+                Description = inputDescription,
+                VideoUrl = inputVideoUrl,
+                Content = inputContent,
+                Order = inputOrder,
+                DurationMinutes = inputDurationMinutes
+            };
+            result = await LessonService.UpdateLessonAsync(targetCourseId, editingLessonId, updateDto);
+        }
+
+        if (result.IsSuccess)
+        {
+            alertMessage = isEditMode ? "Lesson updated successfully!" : "Lesson created successfully!";
+            alertClass = "success";
+            await LoadLessons();
+            CloseModal();
+        }
+        else
+        {
+            alertMessage = result.Error ?? "An error occurred on the server.";
+            alertClass = "error";
+        }
+        isSubmitting = false;
+        StateHasChanged();
+    }
+
+    private async Task HandleDelete(int id)
+    {
+        bool confirmed = await JSRuntime.InvokeAsync<bool>("confirm", "Are you sure?");
+        if (!confirmed) return;
+
+        var result = await LessonService.DeleteLessonAsync(CourseId, id);
+        if (result.IsSuccess)
+        {
+            alertMessage = "Lesson deleted successfully.";
+            alertClass = "success";
+            if (selectedLessonTitle == lessonsList.FirstOrDefault(x => x.Id == id)?.Title)
+            {
+                CloseVideo();
+            }
+            await LoadLessons();
+        }
+    }
+}

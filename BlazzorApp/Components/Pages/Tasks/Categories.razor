@@ -1,0 +1,316 @@
+﻿@page "/categories"
+@using Application.Interfaces.Services
+@using Application.DTOs.CategoryDto
+@inject ICategoryService CategoryService
+@rendermode InteractiveServer
+@inject AppState State
+
+<div class="content-wrapper min-vh-100 p-4 font-sans">
+    
+    @* --- HEADER SECTION --- *@
+    <div class="d-flex justify-content-between align-items-center mb-5 pb-4 main-header">
+        <div>
+            <h2 class="fw-extrabold page-title m-0">Categories</h2>
+            <p class="text-subtitle m-0 mt-1">Manage data structures and educational sectors.</p>
+        </div>
+        <button @onclick="OpenCreateModal" class="btn-create-glow rounded-3 px-4 py-2 fw-bold text-white transition-all">
+            <i class="bi bi-plus-circle-fill me-2"></i>New Category
+        </button>
+    </div>
+
+    @* --- ERROR MESSAGE --- *@
+    @if (!string.IsNullOrEmpty(errorMessage))
+    {
+        <div class="alert custom-alert border-0 rounded-4 p-3 mb-4 d-flex align-items-center justify-content-between shadow-lg">
+            <div class="d-flex align-items-center">
+                <i class="bi bi-exclamation-octagon-fill me-3 fs-4 text-danger"></i>
+                <div class="text-white">@errorMessage</div>
+            </div>
+            <button type="button" class="btn-close btn-close-white opacity-70 shadow-none" @onclick="() => errorMessage = string.Empty"></button>
+        </div>
+    }
+
+    @* --- LOADING STATE --- *@
+    @if (isLoading)
+    {
+        <div class="d-flex flex-column align-items-center justify-content-center py-5 my-5">
+            <div class="spinner-border text-info" role="status" style="width: 2.5rem; height: 2.5rem;"></div>
+            <p class="text-cyan mt-3 tracking-widest small text-uppercase fw-bold">Synchronizing cloud database...</p>
+        </div>
+    }
+    else if (categories == null || !categories.Any())
+    {
+        <div class="card empty-state-card border-0 rounded-4 p-5 text-center shadow-lg">
+            <i class="bi bi-layers text-cyan-glow display-3 mb-3"></i>
+            <h5 class="text-white fw-bold">No Categories Found</h5>
+            <p class="text-subtitle small m-0">The relational database matrix is currently empty.</p>
+        </div>
+    }
+    else
+    {
+        @* --- CATEGORY GRID --- *@
+        <div class="row g-4">
+            @foreach (var category in categories)
+            {
+                <div class="col-xl-4 col-md-6 col-sm-12">
+                    <div class="card category-card border-0 rounded-4 shadow-lg h-100 overflow-hidden text-white position-relative">
+                        <div class="card-top-bar"></div>
+                        
+                        <div class="card-body p-4 d-flex flex-column h-100">
+                            <div class="d-flex justify-content-between align-items-center mb-3">
+                                <span class="badge badge-premium">#00@category.Id</span>
+                                <div class="pulse-dot"></div>
+                            </div>
+
+                            <h4 class="fw-bold text-white mb-2 card-title-text">@category.Name</h4>
+                            <p class="card-description-text mb-4 flex-grow-1">@category.Description</p>
+
+                            <div class="pt-3 border-top d-flex gap-2 custom-card-footer mt-auto" style="border-color: rgba(255,255,255,0.08) !important;">
+                                <button @onclick="() => OpenDetailsModal(category)" class="btn btn-action-card btn-view flex-grow-1 py-2">
+                                    <i class="bi bi-eye-fill me-1"></i>Details
+                                </button>
+                                <button @onclick="() => OpenUpdateModal(category)" class="btn btn-action-card btn-edit flex-grow-1 py-2">
+                                    <i class="bi bi-pencil-square me-1"></i>Edit
+                                </button>
+                                <button @onclick="() => ConfirmDelete(category.Id)" class="btn btn-action-card btn-delete px-3 py-2">
+                                    <i class="bi bi-trash3-fill"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+</div>
+
+@* --- MODAL: CREATE --- *@
+@if (showCreateModal)
+{
+    <div class="custom-modal-wrapper animate-popup">
+        <div class="custom-modal-backdrop" @onclick="CloseModals"></div>
+        <div class="custom-modal-box">
+            <div class="custom-modal-header">
+                <h5 class="fw-bold text-white m-0"><i class="bi bi-grid-plus me-2 text-info"></i>Create New Category</h5>
+                <button type="button" class="btn-close-premium" @onclick="CloseModals">&times;</button>
+            </div>
+            <div class="custom-modal-body">
+                <div class="mb-3">
+                    <label class="form-label-premium">Category Name</label>
+                    <input type="text" @bind="createDto.Name" class="form-control premium-input" placeholder="Enter category title..." />
+                </div>
+                <div class="mb-0">
+                    <label class="form-label-premium">Description</label>
+                    <textarea @bind="createDto.Description" rows="4" class="form-control premium-input" placeholder="Provide detailed specifications..."></textarea>
+                </div>
+            </div>
+            <div class="custom-modal-footer">
+                <button @onclick="CloseModals" class="btn btn-cancel-premium">Discard</button>
+                <button @onclick="SubmitCreate" class="btn btn-save-premium">Save Changes</button>
+            </div>
+        </div>
+    </div>
+}
+
+@* --- MODAL: UPDATE --- *@
+@if (showUpdateModal)
+{
+    <div class="custom-modal-wrapper animate-popup">
+        <div class="custom-modal-backdrop" @onclick="CloseModals"></div>
+        <div class="custom-modal-box edit-border">
+            <div class="custom-modal-header">
+                <h5 class="fw-bold text-white m-0"><i class="bi bi-pencil-square me-2 text-warning"></i>Modify Configuration</h5>
+                <button type="button" class="btn-close-premium" @onclick="CloseModals">&times;</button>
+            </div>
+            <div class="custom-modal-body">
+                <div class="mb-3">
+                    <label class="form-label-premium">Update Title</label>
+                    <input type="text" @bind="updateDto.Name" class="form-control premium-input" />
+                </div>
+                <div class="mb-0">
+                    <label class="form-label-premium">Update Description</label>
+                    <textarea @bind="updateDto.Description" rows="4" class="form-control premium-input"></textarea>
+                </div>
+            </div>
+            <div class="custom-modal-footer">
+                <button @onclick="CloseModals" class="btn btn-cancel-premium">Cancel</button>
+                <button @onclick="SubmitUpdate" class="btn btn-save-premium style-edit-btn">Apply Changes</button>
+            </div>
+        </div>
+    </div>
+}
+
+@* --- MODAL: DETAILS --- *@
+@if (showDetailsModal && detailsData != null)
+{
+    <div class="custom-modal-wrapper animate-popup">
+        <div class="custom-modal-backdrop" @onclick="CloseModals"></div>
+        <div class="custom-modal-box info-border">
+            <div class="custom-modal-header">
+                <h5 class="fw-bold text-white m-0"><i class="bi bi-info-circle-fill me-2 text-info"></i>Module Specification</h5>
+                <button type="button" class="btn-close-premium" @onclick="CloseModals">&times;</button>
+            </div>
+            <div class="custom-modal-body">
+                <div class="p-3 rounded-3 mb-3" style="background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.04);">
+                    <small class="text-uppercase tracking-wider opacity-40 font-monospace d-block mb-1" style="font-size: 10px;">Identity Node Title</small>
+                    <h4 class="fw-bold text-white m-0 text-cyan-glow">@detailsData.Name</h4>
+                </div>
+                <div class="p-3 rounded-3 mb-4" style="background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.04);">
+                    <small class="text-uppercase tracking-wider opacity-40 font-monospace d-block mb-1" style="font-size: 10px;">Full Core Description</small>
+                    <p class="text-white-85 small m-0" style="line-height: 1.6; text-align: justify; color: #abb7d0;">@detailsData.Description</p>
+                </div>
+                <div class="d-flex justify-content-between align-items-center pt-2 border-top" style="border-color: rgba(255,255,255,0.08) !important;">
+                    <div>
+                        <span class="text-muted small d-block" style="font-size: 11px;">REGISTRY ID</span>
+                        <span class="text-white font-monospace fw-bold">CAT-00@detailsData.Id</span>
+                    </div>
+                    <div>
+                        <span class="text-muted small d-block text-end" style="font-size: 11px;">STATUS</span>
+                        <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-3">Active Cluster</span>
+                    </div>
+                </div>
+            </div>
+            <div class="custom-modal-footer">
+                <button @onclick="CloseModals" class="btn btn-cancel-premium w-100 py-2">Close View</button>
+            </div>
+        </div>
+    </div>
+}
+
+@* --- MODAL: DELETE CONFIRMATION --- *@
+@if (categoryToDeleteId.HasValue)
+{
+    <div class="custom-modal-wrapper animate-popup">
+        <div class="custom-modal-backdrop" @onclick="CancelDelete"></div>
+        <div class="custom-modal-box" style="border-color: rgba(239, 68, 68, 0.4);">
+            <div class="custom-modal-header">
+                <h5 class="fw-bold text-white m-0 text-danger"><i class="bi bi-exclamation-triangle-fill me-2"></i>Confirm Deletion</h5>
+                <button type="button" class="btn-close-premium" @onclick="CancelDelete">&times;</button>
+            </div>
+            <div class="custom-modal-body text-center py-3">
+                <i class="bi bi-trash3-fill text-danger display-4 mb-3 d-block animate-pulse"></i>
+                <h5 class="text-white fw-bold">Are you absolutely sure?</h5>
+                <p class="text-subtitle small px-3">This action cannot be undone. This will permanently remove the data node from the system database.</p>
+            </div>
+            <div class="custom-modal-footer">
+                <button @onclick="CancelDelete" class="btn btn-cancel-premium flex-grow-1">No, Keep It</button>
+                <button @onclick="ExecuteDelete" class="btn btn-danger flex-grow-1 fw-bold" style="border-radius: 10px; background: #ef4444;"><i class="bi bi-trash-fill"></i> Yes, Delete Node</button>
+            </div>
+        </div>
+    </div>
+}
+
+<style>
+    .font-sans { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
+    .transition-all { transition: all 0.3s ease; }
+    .content-wrapper { background: radial-gradient(circle at 10% 20%, rgb(18, 22, 41) 0%, rgb(10, 11, 21) 90%); }
+    .main-header { border-bottom: 1px solid rgba(255, 255, 255, 0.07); }
+    .page-title { color: #ffffff; letter-spacing: -0.5px; font-size: 2.25rem; }
+    .text-subtitle { color: #8e9bb8; font-size: 0.95rem; }
+    .category-card { background: linear-gradient(135deg, rgba(26, 31, 58, 0.7) 0%, rgba(18, 21, 39, 0.9) 100%); border: 1px solid rgba(255, 255, 255, 0.08) !important; backdrop-filter: blur(20px); transition: transform 0.4s cubic-bezier(0.165, 0.84, 0.44, 1), box-shadow 0.4s ease, border-color 0.4s ease; }
+    .card-top-bar { height: 3px; width: 100%; background: linear-gradient(90deg, #38bdf8, #818cf8); position: absolute; top: 0; left: 0; opacity: 0.4; transition: opacity 0.3s; }
+    .category-card:hover { transform: translateY(-6px) scale(1.01); box-shadow: 0 30px 60px rgba(0, 0, 0, 0.45), 0 0 30px rgba(56, 189, 248, 0.15) !important; border-color: rgba(56, 189, 248, 0.4) !important; }
+    .category-card:hover .card-top-bar { opacity: 1; background: linear-gradient(90deg, #06b6d4, #6366f1); }
+    .card-title-text { font-size: 1.35rem; color: #ffffff; letter-spacing: -0.3px; }
+    .card-description-text { color: #abb7d0; font-size: 0.925rem; line-height: 1.6; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+    .badge-premium { background: rgba(56, 189, 248, 0.08); border: 1px solid rgba(56, 189, 248, 0.2); color: #38bdf8; font-weight: 700; padding: 6px 12px; font-size: 11px; }
+    .pulse-dot { width: 8px; height: 8px; background-color: #10b981; border-radius: 50%; box-shadow: 0 0 10px #10b981; }
+    .btn-create-glow { background: linear-gradient(135deg, #0ea5e9 0%, #4f46e5 100%); box-shadow: 0 4px 20px rgba(14, 165, 233, 0.3); border: none; transition: all 0.3s; }
+    .btn-create-glow:hover { transform: translateY(-2px); box-shadow: 0 8px 25px rgba(14, 165, 233, 0.55); filter: brightness(1.1); }
+    .btn-action-card { border-radius: 8px; font-weight: 600; font-size: 13px; border: 1px solid transparent; transition: all 0.2s; color: #ffffff; }
+    .btn-view { background: rgba(255, 255, 255, 0.04); border-color: rgba(255,255,255,0.06); }
+    .btn-view:hover { background: rgba(14, 165, 233, 0.15); border-color: rgba(14, 165, 233, 0.4); color: #38bdf8; }
+    .btn-edit { background: rgba(255, 255, 255, 0.04); border-color: rgba(255,255,255,0.06); }
+    .btn-edit:hover { background: rgba(245, 158, 11, 0.15); border-color: rgba(245, 158, 11, 0.4); color: #fbbf24; }
+    .btn-delete { background: rgba(239, 68, 68, 0.07); border-color: rgba(239, 68, 68, 0.15); color: #f87171; }
+    .btn-delete:hover { background: #ef4444; border-color: #ef4444; color: #ffffff; box-shadow: 0 0 15px rgba(239, 68, 68, 0.4); }
+    .custom-modal-wrapper { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; display: flex; align-items: center; justify-content: center; z-index: 99999 !important; }
+    .custom-modal-backdrop { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(5, 6, 14, 0.8); backdrop-filter: blur(8px); }
+    .custom-modal-box { position: relative; width: 100%; max-width: 500px; background: linear-gradient(160deg, #151932 0%, #0c0e1a 100%); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 20px; box-shadow: 0 30px 70px rgba(0, 0, 0, 0.9); padding: 24px; z-index: 100000; margin: auto; }
+    .edit-border { border-color: rgba(245, 158, 11, 0.3); }
+    .info-border { border-color: rgba(14, 165, 233, 0.3); }
+    .custom-modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+    .btn-close-premium { background: none; border: none; color: #94a3b8; font-size: 28px; cursor: pointer; line-height: 1; }
+    .btn-close-premium:hover { color: #fff; }
+    .form-label-premium { color: #94a3b8; font-size: 13px; font-weight: 600; margin-bottom: 8px; display: block; }
+    .premium-input { background: rgba(0, 0, 0, 0.2) !important; border: 1px solid rgba(255, 255, 255, 0.07) !important; color: #ffffff !important; border-radius: 10px; padding: 12px 16px; font-size: 14px; }
+    .premium-input:focus { border-color: #38bdf8 !important; box-shadow: 0 0 20px rgba(56, 189, 248, 0.15) !important; }
+    .custom-modal-footer { display: flex; justify-content: space-between; gap: 10px; margin-top: 24px; }
+    .btn-cancel-premium { background: transparent; border: 1px solid rgba(255,255,255,0.1); color: #94a3b8; font-weight: 600; padding: 10px 24px; border-radius: 10px; }
+    .btn-cancel-premium:hover { background: rgba(255,255,255,0.03); color: #fff; }
+    .btn-save-premium { background: linear-gradient(135deg, #0ea5e9 0%, #6366f1 100%); border: none; color: white; font-weight: 600; padding: 10px 24px; border-radius: 10px; }
+    .style-edit-btn { background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%); }
+    .text-cyan-glow { color: #38bdf8; text-shadow: 0 0 15px rgba(56, 189, 248, 0.3); }
+    .animate-popup { animation: scaleUp 0.3s cubic-bezier(0.34, 1.56, 0.64, 1) forwards; }
+    @@keyframes scaleUp { from { transform: scale(0.92); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+</style>
+
+@code {
+    private IEnumerable<GetCategoryDto>? categories;
+    private bool isLoading = true;
+    private string errorMessage = string.Empty;
+    private bool showCreateModal = false;
+    private bool showUpdateModal = false;
+    private bool showDetailsModal = false;
+    private int? categoryToDeleteId = null;
+    private CreateCategoryDto createDto = new();
+    private UpdateCategoryDto updateDto = new();
+    private GetCategoryDto? detailsData;
+    private int selectedId;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadData();
+    }
+
+    private async Task LoadData()
+    {
+        try
+        {
+            isLoading = true;
+            var result = await CategoryService.GetAllAsync();
+            if (result != null && result.IsSuccess) categories = result.Data;
+            else errorMessage = result?.Error ?? "Unable to sync core matrix data layers.";
+        }
+        catch (Exception ex) { errorMessage = ex.Message; }
+        finally { isLoading = false; }
+    }
+
+    private void OpenCreateModal() { createDto = new(); showCreateModal = true; }
+    private async Task SubmitCreate()
+    {
+        var response = await CategoryService.CreateAsync(createDto);
+        if (response != null && response.IsSuccess) { showCreateModal = false; await LoadData(); }
+        else errorMessage = response?.Error ?? "Database error.";
+    }
+
+    private void OpenUpdateModal(GetCategoryDto item)
+    {
+        selectedId = item.Id;
+        updateDto = new UpdateCategoryDto { Name = item.Name, Description = item.Description };
+        showUpdateModal = true;
+    }
+    
+    private async Task SubmitUpdate()
+    {
+        var response = await CategoryService.UpdateAsync(selectedId, updateDto);
+        if (response != null && response.IsSuccess) { showUpdateModal = false; await LoadData(); }
+        else errorMessage = response?.Error ?? "Update validation failure.";
+    }
+
+    private void OpenDetailsModal(GetCategoryDto item) { detailsData = item; showDetailsModal = true; }
+    private void CloseModals() { showCreateModal = showUpdateModal = showDetailsModal = false; }
+    private void ConfirmDelete(int id) { categoryToDeleteId = id; }
+    private void CancelDelete() { categoryToDeleteId = null; }
+
+    private async Task ExecuteDelete()
+    {
+        if (categoryToDeleteId.HasValue)
+        {
+            var response = await CategoryService.DeleteAsync(categoryToDeleteId.Value);
+            categoryToDeleteId = null; 
+            if (response != null && response.IsSuccess) await LoadData();
+            else errorMessage = response?.Error ?? "Deletion request error.";
+        }
+    }
+}
